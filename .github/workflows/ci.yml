@@ -1,5 +1,6 @@
 # Tests en cada push, en un runner de GitHub, con las imágenes oficiales de Odoo 19 y PostgreSQL 16.
-# Este módulo no se despliega solo: lo instalan los módulos que dependen de él.
+# Sin despliegue automático: se despliega a mano con scripts/desplegar.sh del repo de infra, antes que los
+# módulos que dependen de él.
 name: CI
 
 on:
