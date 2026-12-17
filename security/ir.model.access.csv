@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_tipo_cambio_bna_cotizacion_user,tipo_cambio_bna.cotizacion.user,model_tipo_cambio_bna_cotizacion,base.group_user,1,0,0,0
+access_tipo_cambio_bna_cotizacion_system,tipo_cambio_bna.cotizacion.system,model_tipo_cambio_bna_cotizacion,base.group_system,1,1,1,1

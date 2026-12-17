@@ -1,0 +1,40 @@
+# Tests en cada push, en un runner de GitHub, con las imágenes oficiales de Odoo 19 y PostgreSQL 16.
+# Este módulo no se despliega solo: lo instalan los módulos que dependen de él.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DB_PORT: 5433
+      HTTP_PORT: 8079
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tipo_cambio_bna
+
+      - name: PostgreSQL
+        run: |
+          docker run -d --name db --network host -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo \
+            postgres:16 -p "$DB_PORT"
+          until docker exec db pg_isready -q -p "$DB_PORT"; do sleep 1; done
+
+      - name: Instalar el módulo y correr sus tests
+        run: |
+          docker run --rm --network host --user root -e DB_PORT -e HTTP_PORT \
+            -v "$GITHUB_WORKSPACE/tipo_cambio_bna:/src:ro" --entrypoint bash odoo:19.0 -ec '
+              mkdir -p /ws/addons && cp -r /src /ws/addons/tipo_cambio_bna && chown -R odoo /ws
+              runuser -u odoo -- odoo --addons-path=/ws/addons \
+                --db_host=localhost --db_port="$DB_PORT" --db_user=odoo --db_password=odoo \
+                --http-port="$HTTP_PORT" -d tipo_cambio_bna_ci -i tipo_cambio_bna \
+                --test-tags=/tipo_cambio_bna --stop-after-init --log-level=test
+            '

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_cotizacion_list" model="ir.ui.view">
+        <field name="name">tipo_cambio_bna.cotizacion.list</field>
+        <field name="model">tipo_cambio_bna.cotizacion</field>
+        <field name="arch" type="xml">
+            <list editable="top">
+                <header>
+                    <button name="action_actualizar" type="object" string="Traer del Banco Nación" display="always"/>
+                </header>
+                <field name="fecha"/>
+                <field name="compra"/>
+                <field name="venta"/>
+                <field name="origen"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_cotizacion_search" model="ir.ui.view">
+        <field name="name">tipo_cambio_bna.cotizacion.search</field>
+        <field name="model">tipo_cambio_bna.cotizacion</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="fecha"/>
+                <filter name="a_mano" string="Cargadas a mano" domain="[('origen', '=', 'manual')]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_cotizacion" model="ir.actions.act_window">
+        <field name="name">Cotizaciones Banco Nación</field>
+        <field name="res_model">tipo_cambio_bna.cotizacion</field>
+        <field name="view_mode">list</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Todavía no hay cotizaciones</p>
+            <p>Se traen solas del Banco Nación una vez por día, y cuando otro módulo necesita la de un día que
+               falta. Si la página del banco no responde, se pueden cargar acá a mano.</p>
+        </field>
+    </record>
+
+    <!-- Ajustes › Técnico (modo desarrollador). Los módulos que la usan pueden sumar su propio menú a esta acción -->
+    <menuitem id="menu_cotizacion" name="Cotizaciones Banco Nación" parent="base.menu_custom"
+              action="action_cotizacion" groups="base.group_system" sequence="90"/>
+</odoo>

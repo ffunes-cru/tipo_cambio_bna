@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Una vez por día. Si el banco no responde no pasa nada: queda anotado en el registro, y la cotización de
+         un día que falte se pide sola cuando alguien la necesita (tipo_cambio_bna.cotizacion._ultima_hasta) -->
+    <record id="cron_actualizar" model="ir.cron">
+        <field name="name">Tipo de cambio BNA: traer la cotización del dólar billete</field>
+        <field name="model_id" ref="model_tipo_cambio_bna_cotizacion"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_actualizar()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+    </record>
+</odoo>
