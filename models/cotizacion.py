@@ -10,6 +10,9 @@ from . import bna_service
 
 _logger = logging.getLogger(__name__)
 
+## Parámetro del sistema que activa la carga del tipo de cambio de Odoo (Ajustes › Opciones generales).
+PARAMETRO_TIPO_CAMBIO = 'tipo_cambio_bna.actualizar_tipo_cambio'
+
 
 class Cotizacion(models.Model):
     """Cotización del dólar billete del Banco Nación de un día (`tipo_cambio_bna.cotizacion`).
@@ -20,6 +23,8 @@ class Cotizacion(models.Model):
 
     No es la tabla de tipos de cambio de Odoo (`res.currency.rate`), que es la de la contabilidad: acá queda
     lo que publicó el banco, comprador y vendedor, para los documentos que tienen que citar esa cotización.
+    Si se activa en los ajustes, la cotización vendedor de cada día se copia además a esa tabla
+    (_actualizar_tipo_cambio()), para que Odoo convierta dólares a pesos con un valor real.
     """
     _name = 'tipo_cambio_bna.cotizacion'
     _description = 'Cotización del dólar billete del Banco Nación'
@@ -34,6 +39,68 @@ class Cotizacion(models.Model):
 
     _fecha_unica = models.Constraint('UNIQUE(fecha)', 'Ya hay una cotización del Banco Nación para ese día.')
     _venta_positiva = models.Constraint('CHECK(venta > 0)', 'La cotización vendedor tiene que ser mayor que cero.')
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """Crea las cotizaciones y, si está activado, las copia al tipo de cambio de Odoo.
+
+        @param vals_list Lista de valores.
+        @return Los registros creados.
+        """
+        cotizaciones = super().create(vals_list)
+        cotizaciones._actualizar_tipo_cambio()
+        return cotizaciones
+
+    def write(self, vals):
+        """Escribe y, si cambió la fecha o el vendedor y está activado, actualiza el tipo de cambio de Odoo.
+
+        @param vals Valores a escribir.
+        @return True.
+        """
+        res = super().write(vals)
+        if {'fecha', 'venta'} & set(vals):
+            self._actualizar_tipo_cambio()
+        return res
+
+    @api.model
+    def _tipo_cambio_activado(self):
+        """@return True si los ajustes piden copiar la cotización al tipo de cambio de Odoo."""
+        return self.env['ir.config_parameter'].sudo().get_param(PARAMETRO_TIPO_CAMBIO, 'False') == 'True'
+
+    def _actualizar_tipo_cambio(self):
+        """Si está activado, deja la cotización **vendedor** de estos días como tipo de cambio del dólar de Odoo.
+
+        Escribe `res.currency.rate` del dólar, con la fecha de la cotización, en cada compañía que lleva sus
+        cuentas en pesos argentinos. Si ese día ya tenía un tipo de cambio, lo reemplaza: con la opción activada,
+        la fuente es el banco. Odoo convierte con el último tipo de cambio de la fecha o anterior, así que un fin
+        de semana vale el del viernes.
+
+        Nunca borra: eliminar una cotización, o cambiarle la fecha, deja el tipo de cambio que ya se había
+        escrito. Lo hace con sudo, porque la cotización de un día la puede pedir cualquier usuario
+        (_ultima_hasta()).
+
+        @return Los tipos de cambio (`res.currency.rate`) creados o modificados.
+        """
+        TipoCambio = self.env['res.currency.rate'].sudo()
+        dolar = self.env.ref('base.USD', raise_if_not_found=False)
+        peso = self.env.ref('base.ARS', raise_if_not_found=False)
+        if not self or not dolar or not peso or not self._tipo_cambio_activado():
+            return TipoCambio
+        # Los tipos de cambio viven en la compañía principal; las sucursales usan los de ella
+        companias = self.env['res.company'].sudo().search([('currency_id', '=', peso.id), ('parent_id', '=', False)])
+        escritos = TipoCambio
+        for cotizacion in self.sudo():
+            for compania in companias:
+                existente = TipoCambio.search([('currency_id', '=', dolar.id), ('company_id', '=', compania.id),
+                                               ('name', '=', cotizacion.fecha)], limit=1)
+                if existente:
+                    existente.inverse_company_rate = cotizacion.venta
+                else:
+                    existente = TipoCambio.create({
+                        'currency_id': dolar.id, 'company_id': compania.id, 'name': cotizacion.fecha,
+                        'inverse_company_rate': cotizacion.venta})
+                escritos |= existente
+        return escritos
 
     @api.model
     def _guardar(self, leidas):
